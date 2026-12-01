@@ -163,6 +163,12 @@ const ConsumptionControlChart: React.FC<{
         const isAlertPoint =
           stats.controlLowerKmPerLiter !== null &&
           p.val <= stats.controlLowerKmPerLiter;
+        const labelStep = points.length <= 7 ? 1 : Math.ceil(points.length / 5);
+        const showLabel =
+          idx === 0 ||
+          idx === points.length - 1 ||
+          isAlertPoint ||
+          idx % labelStep === 0;
         return (
           <g key={idx}>
             <circle
@@ -173,12 +179,16 @@ const ConsumptionControlChart: React.FC<{
               stroke="var(--surface)"
               strokeWidth="1.6"
             />
-            <text x={p.x} y={p.y - 9} textAnchor="middle" className="chart-val">
-              {p.val.toFixed(1)}
-            </text>
-            <text x={p.x} y={height - 6} textAnchor="middle" className="chart-axis">
-              {p.date}
-            </text>
+            {showLabel && (
+              <>
+                <text x={p.x} y={p.y - 9} textAnchor="middle" className="chart-val">
+                  {p.val.toFixed(1)}
+                </text>
+                <text x={p.x} y={height - 6} textAnchor="middle" className="chart-axis">
+                  {p.date}
+                </text>
+              </>
+            )}
           </g>
         );
       })}
@@ -320,10 +330,10 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
             onClick={() => onChangeTimeWindow(w)}
           >
             {w === '6M'
-              ? 'Últimos 6 meses'
+              ? '6 meses'
               : w === '1Y'
-              ? 'Último ano'
-              : 'Global (Tudo)'}
+              ? '1 ano'
+              : 'Tudo'}
           </button>
         ))}
       </div>
@@ -369,7 +379,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
           <div>
             <h2>Avaliação Estatística</h2>
             <span className="subtitle">
-              Janela: {TIME_WINDOW_LABELS[timeWindow]} · Séries puras separadas
+              Séries separadas por combustível
             </span>
           </div>
           <div className="segmented-control compact">

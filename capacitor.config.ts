@@ -5,7 +5,7 @@ const config = {
   bundledWebRuntime: false,
   android: {
     allowMixedContent: false,
-    backgroundColor: '#F4F1DE',
+    backgroundColor: '#F9F7F7',
   },
 };
 

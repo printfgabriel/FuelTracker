@@ -191,7 +191,7 @@ export interface MonthlySpendBucket {
   entryCount: number;
 }
 
-export type ColorPaletteId = 'terracotta' | 'espresso' | 'nordic' | 'matcha';
+export type ColorPaletteId = 'nordic' | 'matcha';
 
 export interface AppState {
   vehicles: Vehicle[];

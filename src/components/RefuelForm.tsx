@@ -249,7 +249,7 @@ export const RefuelForm: React.FC<RefuelFormProps> = ({
         </div>
 
         <div className="field-group">
-          <label>Combustível (Gasolina é padrão)</label>
+          <label>Combustível</label>
           <div className="segmented-control" role="radiogroup" aria-label="Combustível">
             <button
               type="button"
@@ -357,7 +357,7 @@ export const RefuelForm: React.FC<RefuelFormProps> = ({
               onClick={() => setBarsBefore(0)}
               title="0 palitinhos (Reserva)"
             >
-              E (0)
+              0
             </button>
 
             <div className="gauge-bars" role="group" aria-label="Palitinhos do marcador">
@@ -394,12 +394,10 @@ export const RefuelForm: React.FC<RefuelFormProps> = ({
           {tankPreview && (
             <div className="gauge-readout">
               <span className="muted-sm tabular">
-                Antes: <strong>~{tankPreview.beforeL.toFixed(1)} L</strong> (~
-                {tankPreview.stepL} L/palitinho)
+                Antes: <strong>~{tankPreview.beforeL.toFixed(1)} L</strong>
               </span>
               <span className="muted-sm tabular">
-                Após: <strong>{tankPreview.afterL.toFixed(1)} L</strong> (~
-                {tankPreview.barsAfterApprox} pal.)
+                Após: <strong>~{tankPreview.afterL.toFixed(1)} L</strong>
               </span>
             </div>
           )}

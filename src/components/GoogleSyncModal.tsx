@@ -25,6 +25,7 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
   onClose,
 }) => {
   const [clientId, setClientId] = useState(state.googleClientId || '');
+  const [showClientIdInput, setShowClientIdInput] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -143,26 +144,36 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
         </div>
 
         <div className="field-group">
-          <label htmlFor="google-client-id">
-            Google OAuth Client ID (Drive AppData)
-          </label>
-          <div className="inline-pair">
-            <input
-              id="google-client-id"
-              type="text"
-              placeholder="xxxxxxxxxx.apps.googleusercontent.com"
-              value={clientId}
-              onChange={(e) => setClientId(e.target.value)}
-            />
-            <button type="button" className="btn-inline" onClick={handleSaveClientId}>
-              Salvar ID
+          <div className="validation-header">
+            <span className="muted-sm tabular">
+              {state.lastGoogleSyncAt
+                ? `Último sync: ${new Date(state.lastGoogleSyncAt).toLocaleString('pt-BR')}`
+                : clientId.trim()
+                ? 'Google Drive configurado'
+                : 'Backup manual ou via Conta Google'}
+            </span>
+            <button
+              type="button"
+              className="link-toggle"
+              onClick={() => setShowClientIdInput((prev) => !prev)}
+            >
+              {showClientIdInput ? 'Ocultar Client ID' : 'Configurar Google ID'}
             </button>
           </div>
-          {state.lastGoogleSyncAt && (
-            <span className="muted-sm tabular">
-              Última sincronização:{' '}
-              {new Date(state.lastGoogleSyncAt).toLocaleString('pt-BR')}
-            </span>
+
+          {showClientIdInput && (
+            <div className="inline-pair">
+              <input
+                id="google-client-id"
+                type="text"
+                placeholder="xxxxxxxxxx.apps.googleusercontent.com"
+                value={clientId}
+                onChange={(e) => setClientId(e.target.value)}
+              />
+              <button type="button" className="btn-inline" onClick={handleSaveClientId}>
+                Salvar
+              </button>
+            </div>
           )}
         </div>
 

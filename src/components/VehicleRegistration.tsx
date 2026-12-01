@@ -32,6 +32,7 @@ export const VehicleRegistration: React.FC<VehicleRegistrationProps> = ({
 }) => {
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [showManualSpecs, setShowManualSpecs] = useState(false);
+  const [showInmetroFields, setShowInmetroFields] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSpec, setSelectedSpec] = useState<VehicleSpec | null>(null);
   const [nickname, setNickname] = useState('');
@@ -50,13 +51,17 @@ export const VehicleRegistration: React.FC<VehicleRegistrationProps> = ({
   >('idle');
   const [formError, setFormError] = useState<string | null>(null);
 
-  const specSuggestions = useMemo(
-    () => lookupVehicleSpecs(searchQuery, 10),
-    [searchQuery]
-  );
+  const specSuggestions = useMemo(() => {
+    const trimmed = searchQuery.trim();
+    if (trimmed.length === 0 || selectedSpec) {
+      return [];
+    }
+    return lookupVehicleSpecs(trimmed, 5);
+  }, [searchQuery, selectedSpec]);
 
   const resetForm = () => {
     setShowManualSpecs(false);
+    setShowInmetroFields(false);
     setSearchQuery('');
     setSelectedSpec(null);
     setNickname('');
@@ -178,7 +183,7 @@ export const VehicleRegistration: React.FC<VehicleRegistrationProps> = ({
             <div>
               <h2>Garagem</h2>
               <span className="subtitle">
-                Veículos validados com capacidade do tanque e marcador
+                Seus veículos cadastrados
               </span>
             </div>
           </div>
@@ -227,9 +232,9 @@ export const VehicleRegistration: React.FC<VehicleRegistrationProps> = ({
                   >
                     <div className="vehicle-title">
                       <strong>{v.nickname}</strong>
-                      {isSelected && <span className="badge badge-gas">Ativo</span>}
+                      {isSelected && <span className="badge badge-accent">Ativo</span>}
                       <span
-                        className={`badge tabular ${
+                        className={`badge ${
                           v.validationStatus === 'VERIFIED'
                             ? 'badge-ok'
                             : v.validationStatus === 'ADJUSTED_WARNING'
@@ -238,10 +243,10 @@ export const VehicleRegistration: React.FC<VehicleRegistrationProps> = ({
                         }`}
                       >
                         {v.validationStatus === 'VERIFIED'
-                          ? `Validado (${v.validationScore}%)`
+                          ? 'Validado'
                           : v.validationStatus === 'ADJUSTED_WARNING'
-                          ? `Ajustado (${v.validationScore}%)`
-                          : 'Personalizado'}
+                          ? 'Ajustado'
+                          : 'Manual'}
                       </span>
                     </div>
                     <div className="muted-sm tabular">
@@ -287,7 +292,7 @@ export const VehicleRegistration: React.FC<VehicleRegistrationProps> = ({
                 <div>
                   <h2>Cadastrar Carro</h2>
                   <span className="subtitle">
-                    Validação cruzada INMETRO/Montadora + API FIPE
+                    Busque pelo modelo ou preencha abaixo
                   </span>
                 </div>
               </div>
@@ -302,37 +307,44 @@ export const VehicleRegistration: React.FC<VehicleRegistrationProps> = ({
             </div>
 
             <div className="field-group">
-              <label htmlFor="spec-search">Buscar modelo na base pública</label>
+              <label htmlFor="spec-search">Buscar modelo</label>
               <input
                 id="spec-search"
                 type="text"
-                placeholder="Ex: Palio ELX 2010 1.0, Gol G5, Onix, HB20, Civic..."
+                placeholder="Ex: Gol G5, Onix 1.0, HB20, Corolla..."
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setSelectedSpec(null);
                 }}
               />
-              <div className="chip-grid">
-                {specSuggestions.map((spec) => (
-                  <button
-                    key={spec.id}
-                    type="button"
-                    className={`spec-chip ${
-                      selectedSpec?.id === spec.id ? 'active' : ''
-                    }`}
-                    onClick={() => applySpec(spec)}
-                  >
-                    <strong>
-                      {spec.brand} {spec.model}
-                    </strong>
-                    <span className="tabular">
-                      {spec.yearStart}–{spec.yearEnd} · {spec.tankCapacityLiters} L ·{' '}
-                      {spec.gaugeSegments} pal.
-                    </span>
-                  </button>
-                ))}
-              </div>
+              {specSuggestions.length > 0 && (
+                <div className="chip-grid">
+                  {specSuggestions.map((spec) => (
+                    <button
+                      key={spec.id}
+                      type="button"
+                      className="spec-chip"
+                      onClick={() => applySpec(spec)}
+                    >
+                      <strong>
+                        {spec.brand} {spec.model}
+                      </strong>
+                      <span className="tabular">
+                        {spec.yearStart}–{spec.yearEnd} · {spec.tankCapacityLiters} L ·{' '}
+                        {spec.gaugeSegments} pal.
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {searchQuery.trim().length > 0 &&
+                !selectedSpec &&
+                specSuggestions.length === 0 && (
+                  <span className="muted-sm">
+                    Nenhum modelo encontrado na base — preencha os dados manualmente abaixo.
+                  </span>
+                )}
             </div>
 
             <div className="grid-3">
@@ -447,58 +459,70 @@ export const VehicleRegistration: React.FC<VehicleRegistrationProps> = ({
                   </div>
                 </div>
 
-                <div className="grid-2">
-                  <div className="field-group">
-                    <label htmlFor="inmetro-gas">INMETRO Gasolina (Cid / Est)</label>
-                    <div className="inline-pair">
-                      <input
-                        id="inmetro-gas"
-                        type="number"
-                        step="0.1"
-                        placeholder="Cidade"
-                        value={inmetroCityGas}
-                        onChange={(e) => setInmetroCityGas(e.target.value)}
-                        className="tabular"
-                      />
-                      <input
-                        type="number"
-                        step="0.1"
-                        placeholder="Estrada"
-                        value={inmetroHighwayGas}
-                        onChange={(e) => setInmetroHighwayGas(e.target.value)}
-                        className="tabular"
-                      />
+                <button
+                  type="button"
+                  className="link-toggle"
+                  onClick={() => setShowInmetroFields((prev) => !prev)}
+                >
+                  {showInmetroFields
+                    ? 'Ocultar médias INMETRO'
+                    : '+ Médias INMETRO (opcional)'}
+                </button>
+
+                {showInmetroFields && (
+                  <div className="grid-2">
+                    <div className="field-group">
+                      <label htmlFor="inmetro-gas">INMETRO Gasolina (Cid / Est)</label>
+                      <div className="inline-pair">
+                        <input
+                          id="inmetro-gas"
+                          type="number"
+                          step="0.1"
+                          placeholder="Cidade"
+                          value={inmetroCityGas}
+                          onChange={(e) => setInmetroCityGas(e.target.value)}
+                          className="tabular"
+                        />
+                        <input
+                          type="number"
+                          step="0.1"
+                          placeholder="Estrada"
+                          value={inmetroHighwayGas}
+                          onChange={(e) => setInmetroHighwayGas(e.target.value)}
+                          className="tabular"
+                        />
+                      </div>
+                    </div>
+                    <div className="field-group">
+                      <label htmlFor="inmetro-eth">INMETRO Álcool (Cid / Est)</label>
+                      <div className="inline-pair">
+                        <input
+                          id="inmetro-eth"
+                          type="number"
+                          step="0.1"
+                          placeholder="Cidade"
+                          value={inmetroCityEth}
+                          onChange={(e) => setInmetroCityEth(e.target.value)}
+                          className="tabular"
+                        />
+                        <input
+                          type="number"
+                          step="0.1"
+                          placeholder="Estrada"
+                          value={inmetroHighwayEth}
+                          onChange={(e) => setInmetroHighwayEth(e.target.value)}
+                          className="tabular"
+                        />
+                      </div>
                     </div>
                   </div>
-                  <div className="field-group">
-                    <label htmlFor="inmetro-eth">INMETRO Álcool (Cid / Est)</label>
-                    <div className="inline-pair">
-                      <input
-                        id="inmetro-eth"
-                        type="number"
-                        step="0.1"
-                        placeholder="Cidade"
-                        value={inmetroCityEth}
-                        onChange={(e) => setInmetroCityEth(e.target.value)}
-                        className="tabular"
-                      />
-                      <input
-                        type="number"
-                        step="0.1"
-                        placeholder="Estrada"
-                        value={inmetroHighwayEth}
-                        onChange={(e) => setInmetroHighwayEth(e.target.value)}
-                        className="tabular"
-                      />
-                    </div>
-                  </div>
-                </div>
+                )}
               </>
             )}
 
             {(brand || model) && (
               <div
-                className={`validation-box ${
+                className={`validation-compact ${
                   !validation.isValid
                     ? 'val-error'
                     : validation.status === 'VERIFIED'
@@ -507,15 +531,14 @@ export const VehicleRegistration: React.FC<VehicleRegistrationProps> = ({
                 }`}
               >
                 <div className="validation-header">
-                  <strong className="tabular">
-                    Validação:{' '}
+                  <strong>
                     {!validation.isValid
-                      ? 'Inválido'
+                      ? 'Dados inválidos'
                       : validation.status === 'VERIFIED'
-                      ? `Aprovado (${validation.confidenceScore}%)`
+                      ? 'Especificação validada'
                       : validation.status === 'ADJUSTED_WARNING'
-                      ? `Divergência (${validation.confidenceScore}%)`
-                      : `Personalizado (${validation.confidenceScore}%)`}
+                      ? 'Valores ajustados'
+                      : 'Cadastro manual'}
                   </strong>
                   <button
                     type="button"
@@ -534,9 +557,6 @@ export const VehicleRegistration: React.FC<VehicleRegistrationProps> = ({
                     )}
                   </button>
                 </div>
-                {validation.matchedSpec?.gaugeNotes && (
-                  <p className="muted-sm">{validation.matchedSpec.gaugeNotes}</p>
-                )}
                 {validation.errors.map((err, i) => (
                   <p key={`e_${i}`} className="val-msg-error">
                     • {err}

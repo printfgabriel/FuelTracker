@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ConsumptionInterval,
   FUEL_LABELS,
@@ -7,6 +7,8 @@ import {
 } from '../types';
 import { sortEntriesChronologically } from '../services/fuelCalculator';
 import { HistoryIcon, TrashIcon } from './Icons';
+
+const DEFAULT_VISIBLE_COUNT = 5;
 
 interface HistoryListProps {
   vehicle: Vehicle | null;
@@ -21,8 +23,14 @@ export const HistoryList: React.FC<HistoryListProps> = ({
   entries,
   intervals,
   onDeleteEntry,
-  title = 'Histórico de Abastecimentos',
+  title = 'Últimos Abastecimentos',
 }) => {
+  const [showAll, setShowAll] = useState(false);
+
+  useEffect(() => {
+    setShowAll(false);
+  }, [vehicle?.id]);
+
   if (!vehicle) {
     return null;
   }
@@ -30,6 +38,11 @@ export const HistoryList: React.FC<HistoryListProps> = ({
   const orderedDesc = sortEntriesChronologically(
     entries.filter((e) => e.vehicleId === vehicle.id)
   ).reverse();
+
+  const hasMore = orderedDesc.length > DEFAULT_VISIBLE_COUNT;
+  const visibleEntries = showAll
+    ? orderedDesc
+    : orderedDesc.slice(0, DEFAULT_VISIBLE_COUNT);
 
   const intervalByToEntry = new Map<string, ConsumptionInterval>();
   for (const interval of intervals) {
@@ -44,7 +57,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
           <div>
             <h2>{title}</h2>
             <span className="subtitle tabular">
-              {vehicle.nickname} · {orderedDesc.length} registro(s)
+              {orderedDesc.length} registro(s)
             </span>
           </div>
         </div>
@@ -55,8 +68,9 @@ export const HistoryList: React.FC<HistoryListProps> = ({
           Nenhum abastecimento registrado ainda. Toque em "+ Abastecer" abaixo para começar.
         </p>
       ) : (
-        <div className="history-list">
-          {orderedDesc.map((entry) => {
+        <>
+          <div className="history-list">
+            {visibleEntries.map((entry) => {
             const interval = intervalByToEntry.get(entry.id);
             const fuelShort = FUEL_LABELS[entry.fuelType].split(' ')[0];
             const intervalFuelShort = interval
@@ -128,7 +142,19 @@ export const HistoryList: React.FC<HistoryListProps> = ({
               </div>
             );
           })}
-        </div>
+          </div>
+          {hasMore && (
+            <button
+              type="button"
+              className="show-more-btn"
+              onClick={() => setShowAll((prev) => !prev)}
+            >
+              {showAll
+                ? 'Mostrar menos'
+                : `Ver mais (${orderedDesc.length - DEFAULT_VISIBLE_COUNT})`}
+            </button>
+          )}
+        </>
       )}
     </section>
   );

@@ -1,18 +1,13 @@
 import { AppState, ColorPaletteId, RefuelEntry, Vehicle } from '../types';
 
 const STORAGE_KEY = 'fueltracker_state_v1';
-const VALID_PALETTES: ColorPaletteId[] = [
-  'terracotta',
-  'espresso',
-  'nordic',
-  'matcha',
-];
+const VALID_PALETTES: ColorPaletteId[] = ['nordic', 'matcha'];
 
 export const EMPTY_APP_STATE: AppState = {
   vehicles: [],
   selectedVehicleId: null,
   entries: [],
-  palette: 'terracotta',
+  palette: 'nordic',
   dismissedAlertIds: [],
 };
 
@@ -70,7 +65,7 @@ export function loadAppState(): AppState {
           : undefined,
       palette: VALID_PALETTES.includes(parsed.palette as ColorPaletteId)
         ? (parsed.palette as ColorPaletteId)
-        : 'terracotta',
+        : 'nordic',
       dismissedAlertIds: Array.isArray(parsed.dismissedAlertIds)
         ? parsed.dismissedAlertIds.filter((id): id is string => typeof id === 'string')
         : [],

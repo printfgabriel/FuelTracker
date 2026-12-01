@@ -2,9 +2,13 @@ name: Build and Release Android APK
 
 on:
   push:
-    branches:
-      - main
+    tags:
+      - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag do release (ex: v0.1.0)'
+        required: false
 
 permissions:
   contents: write
@@ -16,6 +20,73 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release metadata from tag
+        id: meta
+        run: |
+          TAG_NAME="${{ github.event.inputs.tag }}"
+          if [ -z "$TAG_NAME" ]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+          fi
+
+          if [ -n "${{ github.event.inputs.tag }}" ]; then
+            git checkout "$TAG_NAME"
+          fi
+
+          VERSION="${TAG_NAME#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            VERSION="$(node -p "require('./package.json').version")"
+          fi
+
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION"
+          VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+          if [ "$VERSION_CODE" -lt 1 ]; then
+            VERSION_CODE=1
+          fi
+
+          RAW_TAG_MSG="$(git tag -l --format='%(contents)' "$TAG_NAME")"
+          TITLE=""
+          PRERELEASE=""
+
+          if [ -n "$RAW_TAG_MSG" ]; then
+            TITLE="$(printf '%s\n' "$RAW_TAG_MSG" | sed -n '1p')"
+            SECOND_LINE="$(printf '%s\n' "$RAW_TAG_MSG" | sed -n '2p')"
+            if [[ "$SECOND_LINE" == PRERELEASE=* ]]; then
+              PRERELEASE="${SECOND_LINE#PRERELEASE=}"
+              NOTES="$(printf '%s\n' "$RAW_TAG_MSG" | sed '1,3d')"
+            else
+              NOTES="$(printf '%s\n' "$RAW_TAG_MSG" | sed '1d')"
+            fi
+          fi
+
+          if [ -z "$TITLE" ]; then
+            TITLE="FuelTracker ${TAG_NAME}"
+          fi
+
+          if [ -z "$PRERELEASE" ]; then
+            if [ "$MAJOR" -eq 0 ]; then
+              PRERELEASE="true"
+            else
+              PRERELEASE="false"
+            fi
+          fi
+
+          if [ -z "${NOTES// }" ]; then
+            NOTES="APK Android do FuelTracker (${TAG_NAME}) compilado automaticamente a partir da tag ${TAG_NAME}."
+          fi
+
+          printf '%s\n' "$NOTES" > release-notes.md
+
+          {
+            echo "tag=$TAG_NAME"
+            echo "version=$VERSION"
+            echo "version_code=$VERSION_CODE"
+            echo "title=$TITLE"
+            echo "prerelease=$PRERELEASE"
+            echo "apk_name=FuelTracker-${TAG_NAME}.apk"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -38,10 +109,20 @@ jobs:
       - name: Build production web bundle
         run: npm run build
 
-      - name: Add Capacitor Android platform
+      - name: Add Capacitor Android platform and set version
         run: |
           npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap add android
+          python3 - <<'EOF'
+          import re
+          from pathlib import Path
+
+          gradle = Path('android/app/build.gradle')
+          text = gradle.read_text(encoding='utf-8')
+          text = re.sub(r'versionCode\s+\d+', 'versionCode ${{ steps.meta.outputs.version_code }}', text)
+          text = re.sub(r'versionName\s+"[^"]+"', 'versionName "${{ steps.meta.outputs.version }}"', text)
+          gradle.write_text(text, encoding='utf-8')
+          EOF
           npx cap sync android
 
       - name: Configure Android app launcher icons
@@ -80,16 +161,26 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../FuelTracker.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "../${{ steps.meta.outputs.apk_name }}"
 
       - name: Publish GitHub Release with APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release upload v1.0.0 FuelTracker.apk --clobber
+          TAG="${{ steps.meta.outputs.tag }}"
+          TITLE="${{ steps.meta.outputs.title }}"
+          APK="${{ steps.meta.outputs.apk_name }}"
+          PRE_FLAG=""
+          if [ "${{ steps.meta.outputs.prerelease }}" = "true" ]; then
+            PRE_FLAG="--prerelease"
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes-file release-notes.md $PRE_FLAG
           else
-            gh release create v1.0.0 FuelTracker.apk \
-              --title "FuelTracker v1.0.0 (Android APK)" \
-              --notes "APK Android do FuelTracker pronto para download e instalação direta no celular. Inclui cálculo automático de litros, consumo por palitinhos, base de 102 modelos brasileiros (incluindo Palio ELX 2010 1.0 com 16 palitinhos), análise estatística por janela temporal (6M/1A/Global) e sincronização com Conta Google."
+            gh release create "$TAG" "$APK" \
+              --title "$TITLE" \
+              --notes-file release-notes.md \
+              $PRE_FLAG
           fi

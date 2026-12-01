@@ -50,10 +50,8 @@ const PALETTES: Array<{
   bg: string;
   accent: string;
 }> = [
-  { id: 'terracotta', name: 'Terracotta (ColorHunt)', bg: '#F4F1DE', accent: '#E07A5F' },
-  { id: 'espresso', name: 'Espresso (ColorHunt)', bg: '#FAF7F0', accent: '#B17457' },
-  { id: 'nordic', name: 'Nordic (ColorHunt)', bg: '#F9F7F7', accent: '#3F72AF' },
-  { id: 'matcha', name: 'Matcha (ColorHunt)', bg: '#F6F5F0', accent: '#3A5A40' },
+  { id: 'nordic', name: 'Tema Azul', bg: '#F9F7F7', accent: '#3F72AF' },
+  { id: 'matcha', name: 'Tema Verde', bg: '#F4F7F4', accent: '#2D6A4F' },
 ];
 
 export const App: React.FC = () => {
@@ -65,7 +63,8 @@ export const App: React.FC = () => {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [sessionAlerts, setSessionAlerts] = useState<ConsumptionAlert[]>([]);
 
-  const activePalette: ColorPaletteId = state.palette ?? 'terracotta';
+  const activePalette: ColorPaletteId =
+    state.palette === 'matcha' ? 'matcha' : 'nordic';
 
   useEffect(() => {
     saveAppState(state);
@@ -390,14 +389,9 @@ export const App: React.FC = () => {
                         </span>
                         <h2 className="hero-title">{activeVehicle.nickname}</h2>
                       </div>
-                      <button
-                        type="button"
-                        className="btn-primary btn-compact inline-icon-row"
-                        onClick={() => setShowRefuelModal(true)}
-                      >
-                        <PlusIcon size={16} />
-                        <span>Abastecer</span>
-                      </button>
+                      <span className="pill-accent tabular">
+                        {activeVehicle.tankCapacityLiters} L · {activeVehicle.gaugeSegments} pal.
+                      </span>
                     </div>
 
                     <div className="hero-metrics">

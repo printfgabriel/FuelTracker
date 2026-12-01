@@ -1,6 +1,6 @@
 {
   "name": "fueltracker",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Aplicativo ultrarrápido de tracking de combustível para Android e Web com cálculo por palitinhos, validação cruzada e análise estatística.",
   "type": "module",
