@@ -4,18 +4,17 @@ set -euo pipefail
 # ==============================================================================
 # CONFIGURAÇÃO DO RELEASE — FUELTRACKER
 # ==============================================================================
-VERSION="0.1.0"
+VERSION="0.1.1"
 PRERELEASE=true # true para versões de desenvolvimento (0.x.y), false para estáveis
 RELEASE_TITLE="FuelTracker v${VERSION}"
 RELEASE_NOTES=$(cat <<'EOF'
-Versão inicial de desenvolvimento do FuelTracker para Android.
+Correções de usabilidade, backup nativo no Android e assinatura fixa para atualizações futuras.
 
-O que inclui:
-- Registro rápido de abastecimentos com cálculo automático de litros (Preço/L e Total)
-- Estimativa de consumo por nível do marcador ("palitinhos") em abastecimentos parciais
-- Cadastro de veículos com busca no catálogo técnico e validação cruzada FIPE/INMETRO
-- Análises separadas para Gasolina e Álcool, comparativo econômico e alertas estatísticos
-- Armazenamento local rápido com backup JSON e sincronização opcional via Google Drive
+O que mudou:
+- Toque em qualquer abastecimento do histórico para ver todos os detalhes (odômetro, preço/L, litros, palitinhos, posto e consumo do trecho) e editar ou excluir o registro
+- Odômetro agora visível diretamente em cada item da lista de últimos abastecimentos
+- Exportação de Backup JSON corrigida no Android via compartilhamento nativo (Capacitor Filesystem + Share), além de botões para Copiar e Colar JSON
+- APK agora compilado como Release assinado com keystore fixa para permitir atualizações por cima nas próximas versões sem precisar desinstalar
 EOF
 )
 # ==============================================================================

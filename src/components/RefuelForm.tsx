@@ -19,7 +19,9 @@ interface RefuelFormProps {
   vehicle: Vehicle | null;
   lastOdometerKm: number | null;
   lastPrices: Partial<Record<FuelType, number>>;
+  editingEntry?: RefuelEntry | null;
   onAddEntry: (entry: Omit<RefuelEntry, 'id'>) => void;
+  onUpdateEntry?: (entry: RefuelEntry) => void;
   onGoToVehicles: () => void;
   onClose: () => void;
 }
@@ -30,28 +32,65 @@ function getLocalDateTimeValue(): string {
   return new Date(now.getTime() - offsetMs).toISOString().slice(0, 16);
 }
 
+function toDateTimeLocalInput(rawDate: string): string {
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(rawDate)) {
+    return rawDate.slice(0, 16);
+  }
+  const parsed = new Date(rawDate);
+  if (Number.isNaN(parsed.getTime())) {
+    return getLocalDateTimeValue();
+  }
+  const offsetMs = parsed.getTimezoneOffset() * 60000;
+  return new Date(parsed.getTime() - offsetMs).toISOString().slice(0, 16);
+}
+
 export const RefuelForm: React.FC<RefuelFormProps> = ({
   vehicle,
   lastOdometerKm,
   lastPrices,
+  editingEntry = null,
   onAddEntry,
+  onUpdateEntry,
   onGoToVehicles,
   onClose,
 }) => {
-  const [fuelType, setFuelType] = useState<FuelType>(DEFAULT_FUEL_TYPE);
+  const isEditing = Boolean(editingEntry);
+
+  const [fuelType, setFuelType] = useState<FuelType>(
+    editingEntry?.fuelType ?? DEFAULT_FUEL_TYPE
+  );
   const [priceStr, setPriceStr] = useState<string>(
-    lastPrices[DEFAULT_FUEL_TYPE] ? lastPrices[DEFAULT_FUEL_TYPE]!.toFixed(2) : '6.09'
+    editingEntry
+      ? String(editingEntry.pricePerLiter)
+      : lastPrices[DEFAULT_FUEL_TYPE]
+      ? lastPrices[DEFAULT_FUEL_TYPE]!.toFixed(2)
+      : '6.09'
   );
-  const [totalStr, setTotalStr] = useState<string>('');
-  const [litersStr, setLitersStr] = useState<string>('');
+  const [totalStr, setTotalStr] = useState<string>(
+    editingEntry ? editingEntry.totalCost.toFixed(2) : ''
+  );
+  const [litersStr, setLitersStr] = useState<string>(
+    editingEntry ? String(editingEntry.liters) : ''
+  );
   const [odometerStr, setOdometerStr] = useState<string>(
-    lastOdometerKm ? String(lastOdometerKm + 320) : ''
+    editingEntry
+      ? String(editingEntry.odometerKm)
+      : lastOdometerKm
+      ? String(lastOdometerKm + 320)
+      : ''
   );
-  const [barsBefore, setBarsBefore] = useState<number>(2);
-  const [fullTank, setFullTank] = useState<boolean>(false);
-  const [dateStr, setDateStr] = useState<string>(getLocalDateTimeValue);
-  const [station, setStation] = useState<string>('');
+  const [barsBefore, setBarsBefore] = useState<number>(
+    editingEntry?.barsBefore ?? 2
+  );
+  const [fullTank, setFullTank] = useState<boolean>(
+    Boolean(editingEntry?.fullTank)
+  );
+  const [dateStr, setDateStr] = useState<string>(() =>
+    editingEntry ? toDateTimeLocalInput(editingEntry.date) : getLocalDateTimeValue()
+  );
+  const [station, setStation] = useState<string>(editingEntry?.station ?? '');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [didInitialFuelSync, setDidInitialFuelSync] = useState<boolean>(false);
 
   useEffect(() => {
     if (vehicle) {
@@ -60,6 +99,10 @@ export const RefuelForm: React.FC<RefuelFormProps> = ({
   }, [vehicle]);
 
   useEffect(() => {
+    if (!didInitialFuelSync) {
+      setDidInitialFuelSync(true);
+      if (isEditing) return;
+    }
     const knownPrice = lastPrices[fuelType];
     if (knownPrice && knownPrice > 0) {
       setPriceStr(knownPrice.toFixed(2));
@@ -167,7 +210,10 @@ export const RefuelForm: React.FC<RefuelFormProps> = ({
   const litersNum = parseFloat(litersStr.replace(',', '.'));
   const odoNum = parseFloat(odometerStr.replace(',', '.'));
   const isOdometerLower =
-    lastOdometerKm !== null && Number.isFinite(odoNum) && odoNum <= lastOdometerKm;
+    !isEditing &&
+    lastOdometerKm !== null &&
+    Number.isFinite(odoNum) &&
+    odoNum <= lastOdometerKm;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -190,7 +236,7 @@ export const RefuelForm: React.FC<RefuelFormProps> = ({
         ? roundTo(litersNum, 3)
         : calculateLiters(totalNum, priceNum);
 
-    onAddEntry({
+    const payload: Omit<RefuelEntry, 'id'> = {
       vehicleId: vehicle.id,
       date: dateStr,
       odometerKm: odoNum,
@@ -201,7 +247,14 @@ export const RefuelForm: React.FC<RefuelFormProps> = ({
       barsBefore,
       fullTank,
       station: station.trim() || undefined,
-    });
+      notes: editingEntry?.notes,
+    };
+
+    if (editingEntry && onUpdateEntry) {
+      onUpdateEntry({ ...payload, id: editingEntry.id });
+    } else {
+      onAddEntry(payload);
+    }
 
     onClose();
   };
@@ -223,7 +276,7 @@ export const RefuelForm: React.FC<RefuelFormProps> = ({
         onSubmit={handleSubmit}
         role="dialog"
         aria-modal="true"
-        aria-label="Novo Abastecimento"
+        aria-label={isEditing ? 'Editar Abastecimento' : 'Novo Abastecimento'}
       >
         <div className="sheet-handle" />
         <div className="sheet-header">
@@ -232,7 +285,7 @@ export const RefuelForm: React.FC<RefuelFormProps> = ({
               <FuelPumpIcon size={18} />
             </span>
             <div>
-              <h2>Novo Abastecimento</h2>
+              <h2>{isEditing ? 'Editar Abastecimento' : 'Novo Abastecimento'}</h2>
               <span className="subtitle">
                 {vehicle.nickname} · {vehicle.tankCapacityLiters} L ({vehicle.gaugeSegments} palitinhos)
               </span>
@@ -468,7 +521,9 @@ export const RefuelForm: React.FC<RefuelFormProps> = ({
             Cancelar
           </button>
           <button type="submit" className="btn-primary">
-            Salvar {FUEL_LABELS[fuelType].split(' ')[0]}
+            {isEditing
+              ? 'Salvar Alterações'
+              : `Salvar ${FUEL_LABELS[fuelType].split(' ')[0]}`}
           </button>
         </div>
       </form>

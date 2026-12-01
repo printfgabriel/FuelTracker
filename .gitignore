@@ -9,3 +9,6 @@ Fuelio/
 logos/
 *.swp
 *.apk
+*.keystore
+*.jks
+*.p12

@@ -6,7 +6,7 @@ import {
   Vehicle,
 } from '../types';
 import { sortEntriesChronologically } from '../services/fuelCalculator';
-import { HistoryIcon, TrashIcon } from './Icons';
+import { ChevronRightIcon, HistoryIcon, TrashIcon } from './Icons';
 
 const DEFAULT_VISIBLE_COUNT = 5;
 
@@ -14,6 +14,7 @@ interface HistoryListProps {
   vehicle: Vehicle | null;
   entries: RefuelEntry[];
   intervals: ConsumptionInterval[];
+  onSelectEntry: (entry: RefuelEntry) => void;
   onDeleteEntry: (entryId: string) => void;
   title?: string;
 }
@@ -22,6 +23,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
   vehicle,
   entries,
   intervals,
+  onSelectEntry,
   onDeleteEntry,
   title = 'Últimos Abastecimentos',
 }) => {
@@ -78,7 +80,22 @@ export const HistoryList: React.FC<HistoryListProps> = ({
               : fuelShort;
 
             return (
-              <div key={entry.id} className="history-item history-row">
+              <div
+                key={entry.id}
+                className="history-item history-row history-row-clickable"
+                role="button"
+                tabIndex={0}
+                onClick={() => onSelectEntry(entry)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectEntry(entry);
+                  }
+                }}
+                aria-label={`Ver detalhes do abastecimento de ${new Date(
+                  entry.date
+                ).toLocaleDateString('pt-BR')}`}
+              >
                 <div className="history-col-left">
                   <div className="inline-icon-row">
                     <span
@@ -99,6 +116,10 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                     <strong>R$ {entry.totalCost.toFixed(2)}</strong>
                     <span className="muted-sm"> · {entry.liters.toFixed(1)} L</span>
                   </div>
+                  <span className="history-submeta tabular">
+                    {entry.odometerKm.toLocaleString('pt-BR')} km
+                    {entry.station ? ` · ${entry.station}` : ''}
+                  </span>
                 </div>
 
                 <div className="history-col-right">
@@ -129,10 +150,15 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                     </div>
                   )}
 
+                  <ChevronRightIcon size={15} className="history-chevron" />
+
                   <button
                     type="button"
                     className="icon-delete-btn"
-                    onClick={() => onDeleteEntry(entry.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteEntry(entry.id);
+                    }}
                     aria-label="Excluir abastecimento"
                     title="Excluir abastecimento"
                   >

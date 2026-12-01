@@ -7,6 +7,10 @@ import {
   requestGoogleAccessToken,
   uploadStateToGoogleDrive,
 } from '../services/googleSync';
+import {
+  copyJsonToClipboard,
+  exportBackupJson,
+} from '../services/backupExporter';
 import { CloseIcon, CloudIcon } from './Icons';
 
 interface GoogleSyncModalProps {
@@ -26,6 +30,8 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
 }) => {
   const [clientId, setClientId] = useState(state.googleClientId || '');
   const [showClientIdInput, setShowClientIdInput] = useState(false);
+  const [showPasteBox, setShowPasteBox] = useState(false);
+  const [pastedJson, setPastedJson] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -80,16 +86,52 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
     }
   };
 
-  const handleExportJson = () => {
-    const json = exportStateAsJson(state);
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `fueltracker-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setStatusMsg('Arquivo JSON exportado.');
+  const handleExportJson = async () => {
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      const result = await exportBackupJson(state);
+      setStatusMsg(result.message);
+    } catch (err) {
+      setStatusMsg(
+        err instanceof Error
+          ? `Falha ao exportar arquivo: ${err.message}. Use "Copiar JSON" abaixo.`
+          : 'Falha ao exportar arquivo. Use "Copiar JSON" abaixo.'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCopyJson = async () => {
+    setStatusMsg(null);
+    try {
+      const json = exportStateAsJson(state);
+      await copyJsonToClipboard(json);
+      setStatusMsg('JSON copiado! Cole no WhatsApp, Notas ou onde preferir.');
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Erro ao copiar JSON.');
+    }
+  };
+
+  const handleImportPastedJson = () => {
+    if (!pastedJson.trim()) {
+      setStatusMsg('Cole o conteúdo do backup JSON antes de importar.');
+      return;
+    }
+    try {
+      const imported = parseImportedStateJson(pastedJson);
+      onUpdateState({
+        ...imported,
+        googleClientId: state.googleClientId,
+        palette: state.palette,
+      });
+      setPastedJson('');
+      setShowPasteBox(false);
+      setStatusMsg('Backup JSON restaurado com sucesso.');
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'JSON inválido.');
+    }
   };
 
   const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -106,6 +148,8 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
       setStatusMsg('Backup JSON importado com sucesso.');
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'JSON inválido.');
+    } finally {
+      e.target.value = '';
     }
   };
 
@@ -199,24 +243,64 @@ export const GoogleSyncModal: React.FC<GoogleSyncModalProps> = ({
         <hr className="divider" />
 
         <div className="grid-2">
-          <button type="button" className="btn-secondary" onClick={handleExportJson}>
-            Exportar Backup JSON
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={busy}
+            onClick={handleExportJson}
+          >
+            {busy ? 'Exportando...' : 'Exportar Backup JSON'}
           </button>
           <button
             type="button"
             className="btn-secondary"
+            disabled={busy}
             onClick={() => fileInputRef.current?.click()}
           >
-            Importar Backup JSON
+            Importar Arquivo JSON
           </button>
           <input
             ref={fileInputRef}
             type="file"
-            accept="application/json"
+            accept="application/json,.json"
             hidden
             onChange={handleImportJson}
           />
         </div>
+
+        <div className="grid-2">
+          <button type="button" className="btn-inline" onClick={handleCopyJson}>
+            Copiar JSON
+          </button>
+          <button
+            type="button"
+            className="btn-inline"
+            onClick={() => setShowPasteBox((prev) => !prev)}
+          >
+            {showPasteBox ? 'Fechar Colar JSON' : 'Colar JSON'}
+          </button>
+        </div>
+
+        {showPasteBox && (
+          <div className="field-group">
+            <label htmlFor="paste-json-input">Cole o texto do backup JSON</label>
+            <textarea
+              id="paste-json-input"
+              className="json-paste-area"
+              rows={4}
+              placeholder='{"vehicles": [...], "entries": [...]}'
+              value={pastedJson}
+              onChange={(e) => setPastedJson(e.target.value)}
+            />
+            <button
+              type="button"
+              className="btn-primary btn-block"
+              onClick={handleImportPastedJson}
+            >
+              Restaurar do JSON Colado
+            </button>
+          </div>
+        )}
 
         <div className="grid-2">
           <button

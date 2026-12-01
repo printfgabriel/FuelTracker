@@ -111,7 +111,7 @@ jobs:
 
       - name: Add Capacitor Android platform and set version
         run: |
-          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install --no-save @capacitor/cli@6 @capacitor/android@6
           npx cap add android
           python3 - <<'EOF'
           import re
@@ -156,12 +156,60 @@ jobs:
               resized.save(target_dir / 'ic_launcher_round.png', format='PNG')
           EOF
 
+      - name: Configure Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Erro: secrets de assinatura Android (ANDROID_KEYSTORE_*) não estão configurados." >&2
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/release.keystore
+          python3 - <<'EOF'
+          import re
+          from pathlib import Path
+
+          gradle = Path('android/app/build.gradle')
+          text = gradle.read_text(encoding='utf-8')
+
+          signing_block = """    signingConfigs {
+                  release {
+                      storeFile file("release.keystore")
+                      storeType "PKCS12"
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {"""
+
+          new_text, count_bt = re.subn(r'\s*buildTypes\s*\{', '\n' + signing_block, text, count=1)
+          assert count_bt == 1, "buildTypes block not found in android/app/build.gradle"
+
+          new_text, count_rel = re.subn(
+              r'(buildTypes\s*\{\s*release\s*\{)',
+              r'\1\n            signingConfig signingConfigs.release',
+              new_text,
+              count=1,
+          )
+          assert count_rel == 1, "release buildType not found in android/app/build.gradle"
+
+          gradle.write_text(new_text, encoding='utf-8')
+          EOF
+
       - name: Build Android APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk "../${{ steps.meta.outputs.apk_name }}"
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "../${{ steps.meta.outputs.apk_name }}"
 
       - name: Publish GitHub Release with APK
         env:

@@ -30,6 +30,7 @@ import { RefuelForm } from './components/RefuelForm';
 import { AnalyticsDashboard } from './components/AnalyticsDashboard';
 import { VehicleRegistration } from './components/VehicleRegistration';
 import { HistoryList } from './components/HistoryList';
+import { RefuelDetailModal } from './components/RefuelDetailModal';
 import { GoogleSyncModal } from './components/GoogleSyncModal';
 import {
   AlertIcon,
@@ -59,6 +60,8 @@ export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [timeWindow, setTimeWindow] = useState<TimeWindow>(DEFAULT_TIME_WINDOW);
   const [showRefuelModal, setShowRefuelModal] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<RefuelEntry | null>(null);
+  const [selectedHistoryEntryId, setSelectedHistoryEntryId] = useState<string | null>(null);
   const [showSyncModal, setShowSyncModal] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [sessionAlerts, setSessionAlerts] = useState<ConsumptionAlert[]>([]);
@@ -225,12 +228,43 @@ export const App: React.FC = () => {
     );
   };
 
+  const handleUpdateEntry = (updatedEntry: RefuelEntry) => {
+    setState((prev) => ({
+      ...prev,
+      entries: prev.entries.map((e) =>
+        e.id === updatedEntry.id ? updatedEntry : e
+      ),
+    }));
+    setEditingEntry(null);
+    setShowRefuelModal(false);
+    setToastMsg('Abastecimento atualizado.');
+  };
+
   const handleDeleteEntry = (entryId: string) => {
     setState((prev) => ({
       ...prev,
       entries: prev.entries.filter((e) => e.id !== entryId),
     }));
+    if (selectedHistoryEntryId === entryId) {
+      setSelectedHistoryEntryId(null);
+    }
   };
+
+  const selectedHistoryEntry = useMemo(
+    () =>
+      selectedHistoryEntryId
+        ? state.entries.find((e) => e.id === selectedHistoryEntryId) ?? null
+        : null,
+    [state.entries, selectedHistoryEntryId]
+  );
+
+  const selectedHistoryInterval = useMemo(
+    () =>
+      selectedHistoryEntry
+        ? intervals.find((i) => i.toEntryId === selectedHistoryEntry.id)
+        : undefined,
+    [intervals, selectedHistoryEntry]
+  );
 
   const handleAddVehicle = (vehicle: Vehicle) => {
     setState((prev) => ({
@@ -449,6 +483,7 @@ export const App: React.FC = () => {
                     vehicle={activeVehicle}
                     entries={state.entries}
                     intervals={intervals}
+                    onSelectEntry={(entry) => setSelectedHistoryEntryId(entry.id)}
                     onDeleteEntry={handleDeleteEntry}
                     title="Últimos Abastecimentos"
                   />
@@ -497,7 +532,10 @@ export const App: React.FC = () => {
           <button
             type="button"
             className="nav-fab"
-            onClick={() => setShowRefuelModal(true)}
+            onClick={() => {
+              setEditingEntry(null);
+              setShowRefuelModal(true);
+            }}
             aria-label="Novo abastecimento"
           >
             <PlusIcon size={20} />
@@ -535,9 +573,29 @@ export const App: React.FC = () => {
             vehicle={activeVehicle}
             lastOdometerKm={lastOdometerKm}
             lastPrices={lastPrices}
+            editingEntry={editingEntry}
             onAddEntry={handleAddEntry}
+            onUpdateEntry={handleUpdateEntry}
             onGoToVehicles={() => setActiveTab('vehicles')}
-            onClose={() => setShowRefuelModal(false)}
+            onClose={() => {
+              setShowRefuelModal(false);
+              setEditingEntry(null);
+            }}
+          />
+        )}
+
+        {selectedHistoryEntry && activeVehicle && (
+          <RefuelDetailModal
+            vehicle={activeVehicle}
+            entry={selectedHistoryEntry}
+            interval={selectedHistoryInterval}
+            onEdit={(entry) => {
+              setSelectedHistoryEntryId(null);
+              setEditingEntry(entry);
+              setShowRefuelModal(true);
+            }}
+            onDelete={handleDeleteEntry}
+            onClose={() => setSelectedHistoryEntryId(null)}
           />
         )}
 
